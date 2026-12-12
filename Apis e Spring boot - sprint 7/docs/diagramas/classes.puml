@@ -1,0 +1,141 @@
+@startuml classes
+!theme plain
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FFFFFF
+skinparam classBorderColor #2F5D8A
+skinparam classHeaderBackgroundColor #EAF2FB
+title Diagrama de Classes - API Seguranca
+
+package "model" {
+  class Usuario <<Entity>> {
+    - id : Long
+    - nome : String
+    - email : String  {unique}
+    - senha : String  {hash BCrypt}
+    - perfil : Perfil
+    - criadoEm : LocalDateTime
+    + getters / setters()
+  }
+  enum Perfil {
+    COMUM("comum")
+    ADMIN("admin")
+    + getValor() : String
+    + fromValor(String) : Perfil
+  }
+}
+
+package "repository" {
+  interface UsuarioRepository <<JpaRepository<Usuario, Long>>> {
+    + findByEmailIgnoreCase(email) : Optional<Usuario>
+    + existsByEmailIgnoreCase(email) : boolean
+  }
+}
+
+package "service" {
+  class AuthService {
+    + registrar(RegisterRequest) : UsuarioResponse
+    + login(LoginRequest) : LoginResponse
+  }
+  class UsuarioService {
+    + buscarPorId(id) : UsuarioResponse
+    + listar() : List<UsuarioResponse>
+    + alterarPerfil(id, perfil, idLogado) : UsuarioResponse
+    + excluir(id, idLogado) : void
+  }
+}
+
+package "security" {
+  class JwtService {
+    - chave : SecretKey
+    - validade : Duration
+    + gerarToken(Usuario) : String
+    + validar(token) : Claims
+  }
+  class JwtAuthenticationFilter <<Middleware de autenticacao>> {
+    # doFilterInternal(req, res, chain)
+  }
+  class AdminAuthorizationFilter <<Middleware de autorizacao RBAC>> {
+    + ROTAS_ADMIN : List<String>
+    # doFilterInternal(req, res, chain)
+  }
+  class SecurityConfig {
+    + passwordEncoder() : BCryptPasswordEncoder
+    + securityFilterChain(http) : SecurityFilterChain
+  }
+  class UsuarioAutenticado <<record>> {
+    id : Long
+    email : String
+    perfil : Perfil
+    + isAdmin() : boolean
+  }
+}
+
+package "controller" {
+  class AuthController {
+    + registrar() : POST /register
+    + login() : POST /login
+  }
+  class PerfilController {
+    + perfil() : GET /perfil
+  }
+  class UsuarioAdminController {
+    + listar() : GET /usuarios
+    + buscar() : GET /usuarios/{id}
+    + alterarPerfil() : PATCH /usuarios/{id}/perfil
+    + excluir() : DELETE /usuarios/{id}
+  }
+}
+
+package "dto" {
+  class RegisterRequest <<record>> {
+    nome
+    email
+    senha
+  }
+  class LoginRequest <<record>> {
+    email
+    senha
+  }
+  class LoginResponse <<record>> {
+    token
+    tipo
+    expiraEmSegundos
+    usuario
+  }
+  class UsuarioResponse <<record>> {
+    id
+    nome
+    email
+    perfil
+    criadoEm
+  }
+  class ErroResponse <<record>> {
+    status
+    erro
+    mensagem
+    caminho
+    detalhes
+    timestamp
+  }
+}
+
+Usuario "*" --> "1" Perfil
+UsuarioRepository ..> Usuario
+AuthService --> UsuarioRepository
+AuthService --> JwtService
+UsuarioService --> UsuarioRepository
+AuthController --> AuthService
+PerfilController --> UsuarioService
+UsuarioAdminController --> UsuarioService
+JwtAuthenticationFilter --> JwtService
+JwtAuthenticationFilter ..> UsuarioAutenticado : cria
+AdminAuthorizationFilter ..> UsuarioAutenticado : verifica perfil
+SecurityConfig --> JwtAuthenticationFilter
+SecurityConfig --> AdminAuthorizationFilter
+AuthController ..> RegisterRequest
+AuthController ..> LoginRequest
+AuthController ..> LoginResponse
+LoginResponse *-- UsuarioResponse
+UsuarioResponse ..> Usuario : converte (sem senha)
+@enduml

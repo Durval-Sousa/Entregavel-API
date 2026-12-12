@@ -1,0 +1,60 @@
+@startuml atividade
+!theme plain
+skinparam defaultFontName Arial
+skinparam activityBackgroundColor #EAF2FB
+skinparam activityBorderColor #2F5D8A
+title Diagrama de Atividade - Cadastro, login e acesso a rota protegida
+
+|Cliente|
+start
+:Enviar POST /register\n{nome, email, senha};
+|API|
+if (Dados validos?) then (nao)
+  :Responder 400 Bad Request;
+  stop
+endif
+if (E-mail ja cadastrado?) then (sim)
+  :Responder 409 Conflict;
+  stop
+endif
+:Gerar hash BCrypt da senha;
+|Banco de Dados|
+:INSERT em usuarios\n(perfil = 'comum');
+|API|
+:Responder 201 Created\n(sem o campo senha);
+|Cliente|
+:Enviar POST /login\n{email, senha};
+|API|
+:Buscar usuario pelo e-mail;
+if (Usuario existe e\nBCrypt.matches(senha, hash)?) then (nao)
+  :Responder 401 Unauthorized;
+  stop
+endif
+:Gerar JWT\n(sub = id, perfil, exp);
+:Responder 200 OK {token};
+|Cliente|
+:Requisitar rota privada\nAuthorization: Bearer <token>;
+|API|
+partition "Middleware de autenticacao (JwtAuthenticationFilter)" {
+  if (Token presente, assinatura valida\ne nao expirado?) then (nao)
+    :Responder 401 Unauthorized;
+    stop
+  endif
+  :Registrar usuario no contexto de seguranca;
+}
+if (Rota administrativa?\n(/usuarios/**)) then (sim)
+  partition "Middleware de autorizacao RBAC (AdminAuthorizationFilter)" {
+    if (perfil == "admin"?) then (nao)
+      :Responder 403 Forbidden;
+      stop
+    endif
+  }
+endif
+:Executar controller;
+|Banco de Dados|
+:Consultar / alterar / excluir;
+|API|
+:Responder 200 / 204;
+|Cliente|
+stop
+@enduml

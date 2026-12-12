@@ -1,0 +1,48 @@
+@startuml caso-de-uso
+!theme plain
+skinparam defaultFontName Arial
+skinparam actorStyle awesome
+skinparam usecaseBackgroundColor #EAF2FB
+skinparam usecaseBorderColor #2F5D8A
+left to right direction
+title Diagrama de Caso de Uso - API Seguranca
+
+actor "Visitante" as V
+actor "Usuario Comum" as U
+actor "Administrador" as A
+U --|> V
+A --|> U
+
+rectangle "API Seguranca" {
+  usecase "UC01 - Registrar-se\n(POST /register)" as UC1
+  usecase "UC02 - Fazer login\n(POST /login)" as UC2
+  usecase "UC03 - Consultar proprio perfil\n(GET /perfil)" as UC3
+  usecase "UC04 - Listar usuarios\n(GET /usuarios)" as UC4
+  usecase "UC05 - Buscar usuario por id\n(GET /usuarios/{id})" as UC5
+  usecase "UC06 - Alterar perfil de usuario\n(PATCH /usuarios/{id}/perfil)" as UC6
+  usecase "UC07 - Excluir usuario\n(DELETE /usuarios/{id})" as UC7
+  usecase "UC08 - Consultar documentacao\n(GET /api-docs)" as UC8
+  usecase "Gerar hash BCrypt\nda senha" as H
+  usecase "Gerar token JWT" as J
+  usecase "Validar token JWT\n(middleware de autenticacao)" as VT
+  usecase "Verificar perfil admin\n(middleware RBAC)" as VA
+}
+
+V --> UC1
+V --> UC2
+V --> UC8
+U --> UC3
+A --> UC4
+A --> UC5
+A --> UC6
+A --> UC7
+
+UC1 ..> H : <<include>>
+UC2 ..> J : <<include>>
+UC3 ..> VT : <<include>>
+UC4 ..> VA : <<include>>
+UC5 ..> VA : <<include>>
+UC6 ..> VA : <<include>>
+UC7 ..> VA : <<include>>
+VA ..> VT : <<include>>
+@enduml

@@ -1,0 +1,16 @@
+@startuml der
+!theme plain
+skinparam defaultFontName Arial
+hide circle
+skinparam linetype ortho
+title Modelo Fisico - Banco authdb (PostgreSQL)
+entity "usuarios" as usuarios {
+  * id : BIGINT <<PK, IDENTITY>>
+  --
+  * nome : VARCHAR(100)
+  * email : VARCHAR(150) <<UNIQUE>>
+  * senha : VARCHAR(100)  (hash BCrypt)
+  * perfil : VARCHAR(20)  CHECK comum/admin
+  * criado_em : TIMESTAMP(6)
+}
+@enduml
